@@ -79,5 +79,5 @@ const portfolioLinks = {
 
   // Contact Form Integration
   // Get a free Access Key at https://web3forms.com/ to make your contact form fully functional
-  web3FormsAccessKey: "your-web3forms-access-key-here"
+  web3FormsAccessKey: ""
 };

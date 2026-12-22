@@ -1075,79 +1075,71 @@ document.addEventListener("DOMContentLoaded", () => {
   const formFeedback = document.getElementById("form-feedback");
 
   if (contactForm && formFeedback) {
-    contactForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      
-      const submitBtn = contactForm.querySelector('button[type="submit"]');
-      const originalBtnHTML = submitBtn.innerHTML;
-      
+    const submitBtn = contactForm.querySelector('button[type="submit"]');
+    const label = submitBtn.querySelector("span");
+    const key = typeof portfolioLinks !== "undefined" && portfolioLinks.web3FormsAccessKey?.trim();
+    const canSend = key && key !== "your-web3forms-access-key-here";
+    const emailLink = document.querySelector('a[href^="mailto:"]').href;
+
+    function showFeedback(message, error = false) {
+      formFeedback.textContent = message;
+      formFeedback.style.color = error ? "var(--accent)" : "var(--primary)";
+      formFeedback.classList.remove("hidden");
+    }
+
+    if (!canSend) {
+      label.textContent = "Open email draft";
+      showFeedback("Your email app will open a draft. Press Send there to deliver your message.");
+    }
+
+    contactForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (submitBtn.disabled) return;
+      const name = document.getElementById("form-name").value.trim();
+      const email = document.getElementById("form-email").value.trim();
+      const message = document.getElementById("form-message").value.trim();
+      if (!name || !message) {
+        showFeedback("Please enter your name and a message.", true);
+        return;
+      }
+
+      const subject = "New Contact Message from " + name;
+      const draft = emailLink + "?subject=" + encodeURIComponent(subject)
+        + "&body=" + encodeURIComponent(message + "\r\n\r\n" + name + " <" + email + ">");
+      if (!canSend) {
+        showFeedback("Send the draft in your email app. If it did not open, email " + emailLink.slice(7) + " directly.");
+        window.location.href = draft;
+        return;
+      }
+
       submitBtn.disabled = true;
-      submitBtn.innerHTML = "<span>Sending...</span>";
-      
-      const accessKey = (typeof portfolioLinks !== 'undefined') ? portfolioLinks.web3FormsAccessKey : "";
-      
-      if (accessKey && accessKey !== "your-web3forms-access-key-here") {
-        // Collect form data
-        const nameVal = document.getElementById("form-name").value;
-        const emailVal = document.getElementById("form-email").value;
-        const messageVal = document.getElementById("form-message").value;
-        
-        const payload = {
-          access_key: accessKey,
-          name: nameVal,
-          email: emailVal,
-          message: messageVal,
-          subject: "New Contact Message from " + nameVal,
-          from_name: "Portfolio Contact Form"
-        };
-        
-        fetch("https://api.web3forms.com/submit", {
+      label.textContent = "Sending…";
+      formFeedback.classList.add("hidden");
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const response = await fetch("https://api.web3forms.com/submit", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json"
-          },
-          body: JSON.stringify(payload)
-        })
-        .then(async (response) => {
-          let json = await response.json();
-          if (response.status == 200) {
-            formFeedback.innerHTML = "Message sent successfully! Thank you for reaching out.";
-            formFeedback.style.color = "var(--primary)";
-            contactForm.reset();
-          } else {
-            console.log(response);
-            formFeedback.innerHTML = json.message || "Something went wrong. Please try again later.";
-            formFeedback.style.color = "var(--accent)";
-          }
-        })
-        .catch(error => {
-          console.log(error);
-          formFeedback.innerHTML = "Network error. Please try again later.";
-          formFeedback.style.color = "var(--accent)";
-        })
-        .finally(() => {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalBtnHTML;
-          formFeedback.classList.remove("hidden");
-          setTimeout(() => {
-            formFeedback.classList.add("hidden");
-          }, 6000);
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            access_key: key, name, email, message, subject, from_name: "Portfolio Contact Form"
+          })
         });
-      } else {
-        // Simulated submission if no valid key is configured
-        setTimeout(() => {
-          contactForm.reset();
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalBtnHTML;
-          
-          formFeedback.innerHTML = `Message simulated successfully!<br><small style="opacity:0.85; font-size:0.8rem; display:block; margin-top:0.4rem;">To receive real emails, get a free Access Key at <a href="https://web3forms.com/" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--primary);">web3forms.com</a> and add it to <strong>links.js</strong>.</small>`;
-          formFeedback.style.color = "var(--primary)";
-          formFeedback.classList.remove("hidden");
-          setTimeout(() => {
-            formFeedback.classList.add("hidden");
-          }, 8000);
-        }, 1200);
+        const result = await response.json();
+        if (!response.ok || result.success !== true) throw new Error("Submission rejected");
+        contactForm.reset();
+        showFeedback("Message submitted. Thank you for reaching out!");
+      } catch {
+        showFeedback("We could not confirm submission. Your message is still here. ", true);
+        const link = document.createElement("a");
+        link.href = draft;
+        link.textContent = "Send by email";
+        formFeedback.append(link);
+      } finally {
+        clearTimeout(timer);
+        submitBtn.disabled = false;
+        label.textContent = "Send Message";
       }
     });
   }
