@@ -51,7 +51,7 @@ const portfolioLinks = {
 
     // CFD, ML & Marine Training
     mistCFD: "./assets/certificates/CFD_mist.pdf",
-    mistDeepLearning: "https://drive.google.com/file/d/your-mist-deep-learning-cert/view",
+    mistDeepLearning: "./assets/certificates/Deep_Learning_Methods_for_Engineers_MIST.pdf",
     udemyPythonML: "./assets/certificates/Hands-On Python MachineLearning.pdf",
     mistMaxsurf: "./assets/certificates/Maxsurf.pdf",
     ansysFluent: "./assets/certificates/Ansys Course Completion - Intro to Ansys Fluent.pdf",
